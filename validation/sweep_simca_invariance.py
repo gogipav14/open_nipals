@@ -36,6 +36,7 @@ for seed in range(int(sys.argv[1]), int(sys.argv[2])):
             "no:cacheprovider",
             "-p",
             "no:warnings",
+            "--no-cov",
             "tests/test_simca_invariance.py",
         ],
         plugins=[Collect(seed)],

@@ -688,11 +688,12 @@ class NipalsPLS(BaseEstimator, TransformerMixin, RegressorMixin):
         elif scores_x is not None:
             num_lvs = self.n_components
             # Use JAX
+            # Y = T Q.T, the model that the fit removes from Y (see the
+            # NumPy version)
             scores_jax = jnp.array(scores_x[:, :num_lvs])
-            reg_jax = jnp.array(self.regression_matrix[:num_lvs, :num_lvs])
             loadings_y_jax = jnp.array(self.loadings_y[:, :num_lvs])
 
-            pred_y = scores_jax @ reg_jax @ loadings_y_jax.T
+            pred_y = scores_jax @ loadings_y_jax.T
             return np.array(pred_y)
         else:
             scores_x = self.transform(X)
@@ -702,8 +703,8 @@ class NipalsPLS(BaseEstimator, TransformerMixin, RegressorMixin):
         """Get the regression vector for the model.
 
         The regression vector B satisfies y_pred = X @ B for complete X,
-        matching predict(X): B = W @ (I + triu(P.T @ W, 1))^-1 @ diag(b)
-        @ Q.T, see open_nipals.nipalsPLS.NipalsPLS.get_reg_vector.
+        matching predict(X): B = W @ (I + triu(P.T @ W, 1))^-1 @ Q.T, see
+        open_nipals.nipalsPLS.NipalsPLS.get_reg_vector.
 
         Raises:
             NotFittedError: If model not fit.
@@ -715,16 +716,15 @@ class NipalsPLS(BaseEstimator, TransformerMixin, RegressorMixin):
             raise NotFittedError("Model has not yet been fit")
 
         num_lvs = self.n_components
-        W = jnp.array(self.weights_x[:, :num_lvs])
-        P = jnp.array(self.loadings_x[:, :num_lvs])
-        Q = jnp.array(self.loadings_y[:, :num_lvs])
-        B_inner = jnp.array(self.regression_matrix[:num_lvs, :num_lvs])
+        weights = jnp.array(self.weights_x[:, :num_lvs])
+        loadings_x = jnp.array(self.loadings_x[:, :num_lvs])
+        loadings_y = jnp.array(self.loadings_y[:, :num_lvs])
 
         # Correction for the sequential deflation in transform(), see the
         # NumPy version for the derivation
-        deflation = jnp.eye(num_lvs) + jnp.triu(P.T @ W, 1)
+        deflation = jnp.eye(num_lvs) + jnp.triu(loadings_x.T @ weights, 1)
 
-        reg_vects = W @ jnp.linalg.inv(deflation) @ B_inner @ Q.T
+        reg_vects = weights @ jnp.linalg.inv(deflation) @ loadings_y.T
 
         return np.array(reg_vects)
 
